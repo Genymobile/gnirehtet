@@ -100,8 +100,8 @@ public final class RelayTunnel implements Tunnel {
             }
             localSocket.close();
         } catch (IOException e) {
-            // what could we do?
-            throw new RuntimeException(e);
+            // nothing more to do, the tunnel is not used anymore
+            Log.w(TAG, "Cannot close relay tunnel", e);
         }
     }
 }

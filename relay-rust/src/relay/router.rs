@@ -105,8 +105,12 @@ impl Router {
         let index = match self.find_index(&id) {
             Some(index) => index,
             None => {
-                let connection =
-                    Self::create_connection(selector, id.clone(), self.client.clone(), ipv4_packet)?;
+                let connection = Self::create_connection(
+                    selector,
+                    id.clone(),
+                    self.client.clone(),
+                    ipv4_packet,
+                )?;
                 let index = self.connections.len();
                 self.connections.push(connection);
                 self.connections_by_id.insert(id, index);
@@ -201,7 +205,8 @@ impl Router {
     }
 
     fn reindex_after_swap_remove(&mut self, removed_index: usize) {
-        self.connections_by_id.retain(|_, index| *index != removed_index);
+        self.connections_by_id
+            .retain(|_, index| *index != removed_index);
         if removed_index < self.connections.len() {
             let moved_id = self.connections[removed_index].borrow().id().clone();
             self.connections_by_id.insert(moved_id, removed_index);
