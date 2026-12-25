@@ -26,15 +26,20 @@ public class VpnConfiguration implements Parcelable {
 
     private final InetAddress[] dnsServers;
     private final CIDR[] routes;
+    private final boolean inheritNetwork;
 
     public VpnConfiguration() {
-        this.dnsServers = new InetAddress[0];
-        this.routes = new CIDR[0];
+        this(new InetAddress[0], new CIDR[0], false);
     }
 
     public VpnConfiguration(InetAddress[] dnsServers, CIDR[] routes) {
+        this(dnsServers, routes, false);
+    }
+
+    public VpnConfiguration(InetAddress[] dnsServers, CIDR[] routes, boolean inheritNetwork) {
         this.dnsServers = dnsServers;
         this.routes = routes;
+        this.inheritNetwork = inheritNetwork;
     }
 
     private VpnConfiguration(Parcel source) {
@@ -48,6 +53,7 @@ public class VpnConfiguration implements Parcelable {
             throw new AssertionError("Invalid address", e);
         }
         routes = source.createTypedArray(CIDR.CREATOR);
+        inheritNetwork = source.readInt() != 0;
     }
 
     public InetAddress[] getDnsServers() {
@@ -58,6 +64,10 @@ public class VpnConfiguration implements Parcelable {
         return routes;
     }
 
+    public boolean isInheritNetwork() {
+        return inheritNetwork;
+    }
+
     @Override
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeInt(dnsServers.length);
@@ -65,6 +75,7 @@ public class VpnConfiguration implements Parcelable {
             dest.writeByteArray(addr.getAddress());
         }
         dest.writeTypedArray(routes, 0);
+        dest.writeInt(inheritNetwork ? 1 : 0);
     }
 
     @Override

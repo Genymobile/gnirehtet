@@ -209,6 +209,19 @@ To start a client:
     adb shell am start -a com.genymobile.gnirehtet.START \
         -n com.genymobile.gnirehtet/.GnirehtetActivity
 
+On Android 10 or later, if the device has a connected, unmetered default network
+(e.g. Wi-Fi) but apps remain stuck waiting for downloads over Gnirehtet, you can
+opt in to inheriting that network's capabilities instead of declaring the VPN as
+its own underlying network:
+
+    adb shell am start -a com.genymobile.gnirehtet.START \
+        -n com.genymobile.gnirehtet/.GnirehtetActivity \
+        --ez inheritNetwork true
+
+Stop an already running client before starting it with a different mode.
+The default behavior is unchanged. This alternative may not be appropriate for
+devices with no connected default network; some apps use legacy connectivity APIs.
+
 To stop a client:
 
     adb shell am start -a com.genymobile.gnirehtet.STOP \
