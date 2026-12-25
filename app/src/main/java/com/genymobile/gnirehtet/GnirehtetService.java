@@ -140,6 +140,13 @@ public class GnirehtetService extends VpnService {
         builder.setBlocking(true);
         builder.setMtu(MTU);
 
+        // Keep the existing mode unless explicitly requested. Android 10 and
+        // later otherwise treat a VPN targeting API 29 as metered by default.
+        boolean inheritNetwork = config.isInheritNetwork() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
+        if (inheritNetwork) {
+            builder.setMetered(false);
+        }
+
         vpnInterface = builder.establish();
         if (vpnInterface == null) {
             Log.w(TAG, "VPN starting failed, please retry");
@@ -147,7 +154,11 @@ public class GnirehtetService extends VpnService {
             return false;
         }
 
-        setAsUndernlyingNetwork();
+        // With no explicit underlying networks, Android follows the default
+        // network rather than the VPN itself. This is useful on connected Wi-Fi.
+        if (!inheritNetwork) {
+            setAsUndernlyingNetwork();
+        }
         return true;
     }
 
