@@ -90,15 +90,22 @@ impl Selector {
     where
         E: Evented + ?Sized,
     {
-        self.poll.deregister(handle)?;
-        // remove them before next poll()
+        // On kqueue, reregistering with empty interest already removes both
+        // filters. Still release the handler, which may own the last socket
+        // reference, after all events in this batch have been processed.
+        if let Err(err) = self.poll.deregister(handle) {
+            if err.kind() != io::ErrorKind::NotFound {
+                return Err(err);
+            }
+        }
         self.tokens_to_remove.push(token);
         Ok(())
     }
 
     fn clean_removed_tokens(&mut self) {
         for &token in &self.tokens_to_remove {
-            self.handlers.remove(token.0);
+            // Repeated deregistration may queue the same token twice.
+            let _ = self.handlers.try_remove(token.0);
         }
         self.tokens_to_remove.clear();
     }
@@ -120,5 +127,50 @@ impl Selector {
 
         // remove the tokens marked as removed
         self.clean_removed_tokens();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mio::net::TcpListener;
+
+    fn register_listener(selector: &mut Selector) -> (TcpListener, Token) {
+        let listener = TcpListener::bind(&"127.0.0.1:0".parse().unwrap()).unwrap();
+        let handler = |_: &mut Selector, _: Event| {};
+        let token = selector
+            .register(&listener, handler, Ready::readable(), PollOpt::level())
+            .unwrap();
+        (listener, token)
+    }
+
+    #[test]
+    fn release_handler_after_empty_interest() {
+        let mut selector = Selector::create().unwrap();
+        let (listener, token) = register_listener(&mut selector);
+
+        // TCP connections stop polling while waiting for the final ACK.
+        selector
+            .reregister(&listener, token, Ready::empty(), PollOpt::level())
+            .unwrap();
+        selector.deregister(&listener, token).unwrap();
+
+        // Other events in the same batch may still refer to this token.
+        assert!(selector.handlers.contains(token.0));
+        selector.run_handlers(&Events::with_capacity(1));
+        assert!(!selector.handlers.contains(token.0));
+    }
+
+    #[test]
+    fn deregister_twice_in_one_batch() {
+        let mut selector = Selector::create().unwrap();
+        let (listener, token) = register_listener(&mut selector);
+
+        selector.deregister(&listener, token).unwrap();
+        selector.deregister(&listener, token).unwrap();
+
+        assert!(selector.handlers.contains(token.0));
+        selector.run_handlers(&Events::with_capacity(1));
+        assert!(!selector.handlers.contains(token.0));
     }
 }
